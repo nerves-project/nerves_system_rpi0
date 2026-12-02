@@ -12,6 +12,14 @@ follows:
    releases, and Linux kernel updates. They're also made to fix bugs and add
    features to the build infrastructure.
 
+## v2.2.5
+
+This is a Linux kernel security release. It fixes CVE-2026-98232.
+
+* Package updates
+  * Linux 6.18.65 (Raspberry Pi kernel)
+  * rpi-firmware updated to the build that matches Linux 6.18.65
+
 ## v2.2.4
 
 This is an Erlang security and bug fix release.
