@@ -12,6 +12,22 @@ follows:
    releases, and Linux kernel updates. They're also made to fix bugs and add
    features to the build infrastructure.
 
+## v2.3.0
+
+This is a major Buildroot update with security and feature updates throughout.
+It also includes the latest Erlang/OTP security fixes.
+
+It does not appear that custom systems require modification for this upgrade,
+but your system might use something not tested by the officially supported ones.
+
+* Changes
+  * Use Nerves 2.0.0-pre.13 to create official system artifacts
+
+* Package updates
+  * [nerves_system_br 1.36.1](https://github.com/nerves-project/nerves_system_br/releases/tag/v1.36.1)
+  * [Buildroot 2026.11](https://lore.kernel.org/buildroot/877bhqpev7.fsf@dell.be.48ers.dk/T/)
+  * [Erlang/OTP 29.2](https://erlang.org/download/OTP-29.2.README.md)
+
 ## v2.2.5
 
 This is a Linux kernel security release. It fixes CVE-2026-98232.
