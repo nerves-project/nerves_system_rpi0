@@ -18,15 +18,17 @@ jobs:
   get-br-dependencies:
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v7
-      - uses: nerves-project/actions-nerves2-package@v0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nerves-project/actions-nerves2-package@2e9612560907246e779603d7625e96c842bc6576 # v0.1.7
       - name: Get Buildroot Dependencies
         uses: ./.actions/get-br-dependencies
         with:
           otp-version: ${{ env.OTP_VERSION }}
           elixir-version: ${{ env.ELIXIR_VERSION }}
           nerves-bootstrap-version: ${{ env.NERVES_BOOTSTRAP_VERSION }}
-          push-to-download-site: true
+          push-to-download-site: ${{ github.actor != 'dependabot[bot]' }}
           download-site-bucket-uri: ${{ vars.DOWNLOAD_SITE_BUCKET_URI }}
           aws-role: ${{ secrets.AWS_ROLE }}
           aws-region: ${{ vars.AWS_REGION }}
@@ -34,8 +36,10 @@ jobs:
     needs: [get-br-dependencies]
     runs-on: blacksmith-4vcpu-ubuntu-2404
     steps:
-      - uses: actions/checkout@v7
-      - uses: nerves-project/actions-nerves2-package@v0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nerves-project/actions-nerves2-package@2e9612560907246e779603d7625e96c842bc6576 # v0.1.7
       - name: Build Nerves package
         uses: ./.actions/build-package
         with:
@@ -52,8 +56,10 @@ jobs:
       contents: write
       id-token: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: nerves-project/actions-nerves2-package@v0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: nerves-project/actions-nerves2-package@2e9612560907246e779603d7625e96c842bc6576 # v0.1.7
       - name: Deploy Nerves package
         uses: ./.actions/deploy-package
         with:
@@ -62,3 +68,32 @@ jobs:
           otp-version: ${{ env.OTP_VERSION }}
           elixir-version: ${{ env.ELIXIR_VERSION }}
           nerves-bootstrap-version: ${{ env.NERVES_BOOTSTRAP_VERSION }}
+
+  # Merge Dependabot PRs that only change mix.lock once the other jobs pass,
+  # so changes to mix.exs still get a review. The step checks the PR author
+  # through the API, since github.actor can be spoofed.
+  automerge:
+    needs: [get-br-dependencies, build-package]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge lockfile-only Dependabot PRs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          prs=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '.[] |
+            select(.state == "open" and .head.sha == env.SHA and .user.login == "dependabot[bot]") |
+            .number')
+
+          for pr in $prs; do
+            files=$(gh api "repos/$GH_REPO/pulls/$pr/files" --jq '[.[].filename] | join(" ")')
+            if [ "$files" = "mix.lock" ]; then
+              gh pr merge "$pr" --rebase --match-head-commit "$SHA"
+            else
+              echo "PR #$pr changes $files, so it needs a review"
+            fi
+          done
