@@ -81,7 +81,7 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - name: Merge lockfile-only Dependabot PRs
+      - name: Merge tested Dependabot PRs
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -89,13 +89,20 @@ jobs:
         run: |
           prs=$(gh api "repos/$GH_REPO/commits/$SHA/pulls" --jq '.[] |
             select(.state == "open" and .head.sha == env.SHA and .user.login == "dependabot[bot]") |
-            .number')
+            "\(.number) \(.head.ref)"')
 
-          for pr in $prs; do
-            files=$(gh api "repos/$GH_REPO/pulls/$pr/files" --jq '[.[].filename] | join(" ")')
-            if [ "$files" = "mix.lock" ]; then
+          while read -r -u 3 pr branch; do
+            [ -n "$pr" ] || continue
+            case "$branch" in
+              dependabot/github_actions/github-actions-*)
+                allowed='^\.github/workflows/[^/]+\.ya?ml$' ;;
+              *) allowed='^mix\.lock$' ;;
+            esac
+
+            files=$(gh api --paginate "repos/$GH_REPO/pulls/$pr/files" --jq '.[].filename')
+            if [ -n "$files" ] && ! grep -qvE "$allowed" <<< "$files"; then
               gh pr merge "$pr" --rebase --match-head-commit "$SHA"
             else
-              echo "PR #$pr changes $files, so it needs a review"
+              echo "PR #$pr changes ${files//$'\n'/ }, so it needs a review"
             fi
-          done
+          done 3<<< "$prs"
