@@ -11,12 +11,14 @@ env:
   NERVES_BOOTSTRAP_VERSION: 1.17.4
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
   get-br-dependencies:
     runs-on: blacksmith-4vcpu-ubuntu-2404
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
